@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050505">
+  <link rel="icon" href="data:,">
+  <title>GHOST PROTOCOL // ctOS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --panel: #080808;
+      --red: #ff1a2e;
+      --bright: #ff5361;
+      --dim: #76202a;
+      --font: "Courier New", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body { overflow: hidden; background: var(--bg); color: var(--red); font: 14px var(--font); }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    body::after {
+      position: fixed; inset: 0; z-index: 20; pointer-events: none; content: "";
+      background: repeating-linear-gradient(transparent 0 3px, rgba(255,26,46,.035) 4px);
+    }
+    .screen { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    .hidden { display: none !important; }
+    #gate {
+      z-index: 30; align-items: center; justify-content: center; padding: 24px;
+      background: radial-gradient(ellipse at center, #27060b 0, #000 65%);
+    }
+    .gate-card { width: min(620px, 100%); padding: 30px; border: 1px solid var(--red); background: #070707; box-shadow: 0 0 50px #ff1a2e25; }
+    h1 { margin: 0 0 22px; color: var(--bright); font-size: clamp(1.35rem, 5vw, 2rem); letter-spacing: .2em; text-shadow: 0 0 16px #ff1a2e88; }
+    .gate-lines { display: grid; gap: 9px; margin-bottom: 22px; letter-spacing: .1em; }
+    .owner { color: var(--bright); }
+    .track { height: 7px; margin-bottom: 22px; border: 1px solid var(--red); }
+    .fill { width: 0; height: 100%; background: var(--red); transition: width 1.5s ease; }
+    .btn, .chip, .nav, .target, .small-btn {
+      border: 1px solid var(--red); background: transparent; color: var(--bright);
+      cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn { width: 100%; padding: 14px; letter-spacing: .18em; }
+    .btn:hover, .chip:hover, .small-btn:hover { background: var(--red); color: #000; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; border-bottom: 1px solid var(--red); background: var(--panel); letter-spacing: .08em; }
+    .topgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .chip { padding: 7px 10px; font-size: .75rem; }
+    .shell { display: grid; flex: 1; grid-template-columns: 220px minmax(0, 1fr) 300px; min-height: 0; }
+    .menu, .inspector { overflow: auto; padding: 14px; background: #050505; }
+    .menu { display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--dim); }
+    .inspector { display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--dim); }
+    .section-label { margin: 8px 0 2px; color: var(--dim); font-size: .72rem; letter-spacing: .16em; }
+    .nav { padding: 10px; border-color: var(--dim); text-align: left; font-size: .78rem; }
+    .nav:hover, .nav.active { border-color: var(--red); background: #ff1a2e22; color: #fff; }
+    #target-list { display: grid; gap: 6px; }
+    .target { display: flex; align-items: center; gap: 8px; padding: 6px; border-color: var(--dim); background: #080808; text-align: left; font-size: .72rem; }
+    .target.active { border-color: var(--red); color: var(--bright); background: #ff1a2e22; }
+    .target-copy { min-width: 0; overflow-wrap: anywhere; }
+    .target-avatar { display: block; flex: 0 0 36px; width: 36px; height: 36px; overflow: hidden; border: 1px solid var(--red-dim); }
+    .stage { position: relative; min-width: 0; min-height: 0; }
+    .view { position: absolute; inset: 0; display: none; }
+    .view.active { display: flex; flex-direction: column; }
+    #map { width: 100%; height: 100%; overflow: hidden; background: radial-gradient(ellipse at center, #100307, #000 75%); }
+    #map svg { display: block; width: 100%; height: 100%; }
+    .map-grid { fill: none; stroke: #76202a; stroke-opacity: .22; stroke-width: .8; }
+    .map-land { fill: #0b0305; stroke: #ff1a2e; stroke-opacity: .58; stroke-width: 1.3; }
+    .map-node { cursor: pointer; }
+    .map-node:focus { outline: none; }
+    .map-node:focus circle { stroke: #fff; stroke-width: 2; }
+    .map-node .pin { fill: var(--red); stroke: #000; stroke-width: 2; }
+    .map-node.beacon .pin { fill: var(--bright); stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 0 5px var(--red)); }
+    .map-node text { fill: #ffc0c5; font: 9px var(--font); paint-order: stroke; stroke: #000; stroke-width: 2px; }
+    .beacon-pin, .npc-pin { display: grid; place-items: center; border-radius: 50%; }
+    .beacon-pin { width: 38px; height: 38px; border: 2px solid var(--bright); background: #ff1a2e55; box-shadow: 0 0 20px var(--red); font-size: 17px; font-weight: bold; }
+    .npc-pin { width: 12px; height: 12px; border: 2px solid #000; background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .pad { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 18px; }
+    .log { display: flex; flex: 1; flex-direction: column; gap: 9px; overflow: auto; line-height: 1.5; }
+    .cmd { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--dim); }
+    .cmd input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--bright); outline: none; }
+    .feed-label, .muted { color: var(--dim); font-size: .75rem; line-height: 1.5; }
+    .video-placeholder { display: grid; place-items: center; min-height: min(58vh, 430px); border: 1px solid var(--red); background: radial-gradient(ellipse, #120306, #000 72%); color: var(--dim); text-align: center; letter-spacing: .12em; }
+    .profiler { display: grid; gap: 11px; padding: 14px; border: 1px solid var(--red); background: #000; box-shadow: 0 0 24px #ff1a2e22; }
+    .camera-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--red-dim); background: #000; }
+    .camera-video { width: 100%; max-height: 240px; background: #050505; transform: scaleX(-1); }
+    .camera-snapshot { width: 100%; max-height: 240px; border: 1px solid var(--red-dim); object-fit: cover; transform: scaleX(-1); }
+    .camera-status { color: var(--bright); font-size: .72rem; }
+    .photo-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; overflow: auto; }
+    .photo-card { display: grid; align-content: start; gap: 8px; padding: 8px; border: 1px solid var(--red-dim); background: #050505; }
+    .photo-card img { width: 100%; aspect-ratio: 1; border: 1px solid var(--red-dim); object-fit: cover; transform: scaleX(-1); }
+    .photo-card .small-btn { width: 100%; }
+    .avatar-wrap { display: flex; align-items: center; gap: 12px; }
+    .avatar { display: block; width: 66px; height: 66px; overflow: hidden; border: 1px solid var(--red); }
+    .avatar svg, .target-avatar svg { display: block; width: 100%; height: 100%; }
+    .avatar img, .target-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .avatar img.owner-pfp, .target-avatar img.owner-pfp { transform: scale(1.7); }
+    .unknown-avatar { display: grid; place-items: center; background: repeating-linear-gradient(135deg, #16070a 0 4px, #080808 4px 8px); color: var(--bright); font-size: 1.15rem; font-weight: bold; }
+    .blurred { filter: blur(7px) brightness(.7); user-select: none; }
+    .money { color: var(--bright); font-size: 1.35rem; letter-spacing: .04em; }
+    .small-btn { justify-self: start; padding: 7px 10px; font-size: .72rem; }
+    .modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: #000d; }
+    .modal-card { display: grid; gap: 14px; width: min(460px, 100%); padding: 24px; border: 1px solid var(--red); background: var(--panel); box-shadow: 0 0 36px #ff1a2e4d; }
+    .modal-card h2 { margin: 0; color: #fff; font-size: 1.05rem; line-height: 1.45; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #owner-passcode { width: 100%; padding: 11px; border: 1px solid var(--red); background: #000; color: var(--bright); }
+    .join-card { gap: 12px; }
+    .join-field { display: grid; gap: 6px; color: var(--bright); font-size: .8rem; }
+    .join-field input { width: 100%; padding: 11px; border: 1px solid var(--dim); background: #000; color: #fff; }
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      .screen#app { position: relative; inset: auto; min-height: 100vh; height: auto; }
+      .shell { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(50vh, auto) auto; overflow: visible; }
+      .menu, .inspector { overflow: visible; }
+      .menu { border-right: 0; border-bottom: 1px solid var(--dim); }
+      .inspector { border-left: 0; border-top: 1px solid var(--dim); }
+      #target-list { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+      .stage { min-height: 50vh; }
+    }
+    @media (max-width: 520px) {
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .gate-card { padding: 22px; }
+      .modal-actions { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <section id="gate" class="screen" aria-label="Access terminal">
+    <div class="gate-card">
+      <h1>[ GHOST PROTOCOL ]</h1>
+      <div class="gate-lines">
+        <div>SYSTEM ONLINE</div>
+        <div>ENCRYPTED CONNECTION ESTABLISHED</div>
+        <div>UNKNOWN USER DETECTED</div>
+        <div id="owner-glitch" class="owner">OWNER: ARTHUR</div>
+      </div>
+      <div class="track" aria-hidden="true"><div id="bar-fill" class="fill"></div></div>
+      <button id="access-btn" class="btn" type="button">[ ACCESS TERMINAL ]</button>
+    </div>
+  </section>
+
+  <section id="app" class="screen hidden" aria-label="ctOS dashboard">
+    <header class="topbar">
+      <div class="topgroup">
+        <span>IDENTITY: GHOST</span><span id="guest-summary">GUEST: NOT JOINED</span><span>STATUS: ACTIVE</span><span id="loc-readout">LOC: 36.7360, 43.8840</span>
+      </div>
+      <div class="topgroup">
+        <button id="live-start-btn" class="chip" type="button">GO LIVE</button>
+        <button id="stop-live-btn" class="chip hidden" type="button">STOP SHARING</button>
+        <button id="voice-replay-btn" class="chip" type="button">VOICE // REPLAY</button>
+        <button id="center-btn" class="chip" type="button">MY BEACON</button>
+        <button id="world-btn" class="chip" type="button">WORLD VIEW</button>
+        <button id="audio-btn" class="chip" type="button" aria-pressed="false">AUDIO: ON</button>
+      </div>
+    </header>
+    <div class="shell">
+      <aside class="menu">
+        <div class="section-label">SYSTEM MENU</div>
+        <button class="nav active" data-view="map-view" type="button">01 // GLOBAL ctOS MAP</button>
+        <button class="nav" data-view="term-view" type="button">02 // GHOST AI (DEMO)</button>
+        <button class="nav" data-view="feed-view" type="button">03 // BROADCAST</button>
+        <button class="nav" data-view="photo-view" type="button">04 // PHOTO WALL (LOCAL)</button>
+        <div class="section-label">DEMO NODES // NOT LIVE USERS</div>
+        <div id="target-list"></div>
+        <div class="section-label">PROTOCOLS</div>
+        <button class="nav" id="lock-self-btn" type="button">SELECT RED BEACON</button>
+        <button class="nav" id="scramble-btn" type="button">ROTATE RELAY</button>
+        <div class="section-label">OWNER // DEMO ACCESS</div>
+        <button class="nav" id="owner-access-btn" type="button">ENTER PASSCODE</button>
+      </aside>
+      <main class="stage">
+        <section id="map-view" class="view active" aria-label="Global map">
+          <div id="map">
+            <svg viewBox="0 0 1000 500" role="img" aria-label="Stylized world map showing fictional demo nodes">
+              <g id="map-world">
+                <g class="map-grid">
+                  <path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/>
+                  <ellipse cx="500" cy="250" rx="485" ry="235"/>
+                </g>
+                <g class="map-land">
+                  <path d="M76 103l34-28 44-12 30 18 42-1 29 22-13 22-27 4-6 28-23 13-9 37-28 13-12 42-19 18-21-26-4-38-22-20 8-29-15-20 12-22z"/>
+                  <path d="M219 258l27 10 18 28-8 30 14 29-8 39-21 25-8 38-17 17-11-31-18-20 7-35-13-24 13-28-9-24 14-21z"/>
+                  <path d="M446 104l30-13 31 11 11 17-20 14-33-2-17-12z"/>
+                  <path d="M471 157l32-25 46 3 21 18 38-9 33 16 54-3 38 22-14 22-43 5-12 22-39 6-16 32-32 12-19 35-20 10-10 42-21 23-19-20-10-42-24-25 4-38-23-20 6-34-18-24 15-22z"/>
+                  <path d="M490 260l30-19 35 5 23 23 5 35-15 32-8 45-19 32-17-12-10-39-21-26 4-33-17-21z"/>
+                  <path d="M771 330l35-13 31 13 20 24-19 28-37 5-27-19z"/>
+                  <path d="M905 222l22-12 13 18-7 32-18 4-13-20z"/>
+                </g>
+                <g id="map-markers"></g>
+              </g>
+            </svg>
+          </div>
+        </section>
+        <section id="term-view" class="view" aria-label="Ghost terminal">
+          <div class="pad">
+            <div class="feed-label">GHOST AI // LOCAL DEMO // OWNER-ONLY AI REQUIRES SIGN-IN</div>
+            <div id="log" class="log" aria-live="polite"></div>
+            <form id="cmd-form" class="cmd">
+              <label for="cmd-input">GHOST@ROOT:~$</label>
+              <input id="cmd-input" type="text" autocomplete="off" placeholder="status, scan, owner, clear...">
+            </form>
+          </div>
+        </section>
+        <section id="feed-view" class="view" aria-label="Broadcast feed">
+          <div class="pad">
+            <div class="feed-label">INTERCEPTED FEED // video_1.mp4</div>
+            <div class="video-placeholder">NO BROADCAST FILE PROVIDED<br><br>ADD video_1.mp4 TO ENABLE PLAYBACK</div>
+          </div>
+        </section>
+        <section id="photo-view" class="view" aria-label="Local photo wall">
+          <div class="pad">
+            <div class="feed-label">PHOTO WALL // THIS BROWSER ONLY // NO UPLOADS</div>
+            <div id="photo-wall" class="photo-wall"><div id="photo-empty" class="muted">NO PHOTOS YET // TAKE A PHOTO TO SEE IT HERE</div></div>
+          </div>
+        </section>
+      </main>
+      <aside class="inspector">
+        <div class="profiler">
+          <div id="prof-tag" class="muted">ctOS PROFILER // SHIELD LOCKED</div>
+          <div class="avatar-wrap">
+            <div id="prof-avatar" class="avatar" aria-hidden="true"></div>
+            <div><div id="prof-name">Arthur</div><div id="prof-handle" class="muted blurred">@ghost_relay // 994-001-772</div></div>
+          </div>
+          <div id="prof-money" class="money">$8,373,863</div>
+          <div id="prof-meta" class="muted blurred">GRID: 77.419.002 // PING: 999ms // BIO: LOCKED</div>
+          <div id="prof-nums" class="muted">RELAY #849201-X // HOPS: 14 // NODE: 10.255.0.9</div>
+          <button id="toggle-blur-btn" class="small-btn" type="button">SHIELD: ON (PEEK)</button>
+        </div>
+        <div class="camera-card">
+          <div class="muted">CAMERA // OPTIONAL LOCAL PREVIEW</div>
+          <div class="muted">Only starts after you tap ENABLE. Photos are taken only when you tap TAKE PHOTO and stay in this browser.</div>
+          <video id="camera-video" class="camera-video hidden" autoplay playsinline muted></video>
+          <canvas id="photo-canvas" class="hidden"></canvas>
+          <img id="camera-snapshot" class="camera-snapshot hidden" alt="Your locally captured profile photo">
+          <div id="camera-status" class="camera-status" aria-live="polite">CAMERA: OFF</div>
+          <button id="camera-start-btn" class="small-btn" type="button">ENABLE MY CAMERA</button>
+          <button id="take-photo-btn" class="small-btn hidden" type="button">TAKE PHOTO // SAY CHEESE</button>
+          <button id="delete-photo-btn" class="small-btn hidden" type="button">DELETE PHOTO</button>
+          <button id="camera-stop-btn" class="small-btn hidden" type="button">STOP CAMERA</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div id="live-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="live-title">
+    <div class="modal-card">
+      <div class="muted">ctOS // UPLINK CONFIRMATION</div>
+      <h2 id="live-title">Show this device's location on this screen?</h2>
+      <p class="muted">This demo does not send location to other people. Sharing continues only while enabled; you can stop it at any time.</p>
+      <div class="modal-actions">
+        <button id="confirm-live-btn" class="btn" type="button">GO LIVE</button>
+        <button id="decline-live-btn" class="chip" type="button">STAY MASKED</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="join-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="join-title">
+    <form id="join-form" class="modal-card join-card">
+      <div class="muted">ctOS // GUEST CHECK-IN</div>
+      <h2 id="join-title">What's your name? How old are you?</h2>
+      <label class="join-field" for="guest-name">NAME
+        <input id="guest-name" name="name" type="text" maxlength="32" autocomplete="nickname" required>
+      </label>
+      <label class="join-field" for="guest-age">AGE
+        <input id="guest-age" name="age" type="number" min="1" max="120" inputmode="numeric" required>
+      </label>
+      <p class="muted">This is a local demo check-in. Your answers stay in this page and aren't sent to a server. Camera access is optional.</p>
+      <button class="btn" type="submit">JOIN DEMO</button>
+    </form>
+  </div>
+
+  <div id="camera-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="camera-title">
+    <div class="modal-card">
+      <div class="muted">ctOS // OPTIONAL CAMERA</div>
+      <h2 id="camera-title">Say cheese? Take an optional profile photo.</h2>
+      <p class="muted">Enable a local preview, then tap TAKE PHOTO if you want a still image. Nothing is recorded or uploaded; you can stop or delete it any time. Choose NOT NOW to use the site without a photo.</p>
+      <div class="modal-actions">
+        <button id="enable-camera-btn" class="btn" type="button">ENABLE PREVIEW</button>
+        <button id="skip-camera-btn" class="chip" type="button">NOT NOW</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="owner-access-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="owner-access-title">
+    <form id="owner-access-form" class="modal-card">
+      <div class="muted">OWNER // LOCAL DEMO ONLY</div>
+      <h2 id="owner-access-title">Enter the demo passcode</h2>
+      <p class="muted">This front-end passcode is visible in the page source and does not secure real visitor data.</p>
+      <label for="owner-passcode">PASSCODE</label>
+      <input id="owner-passcode" type="password" inputmode="numeric" autocomplete="off">
+      <div id="owner-access-status" class="muted" aria-live="polite"></div>
+      <div class="modal-actions">
+        <button class="btn" type="submit">OPEN LOCAL PHOTO WALL</button>
+        <button id="owner-access-cancel" class="chip" type="button">CANCEL</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      const BEACON = [36.736, 43.884];
+      const RELAYS = [
+        "RELAY #849201-X // HOPS: 14 // NODE: 10.255.0.9",
+        "RELAY #309184-Z // HOPS: 27 // NODE: 172.31.9.4",
+        "RELAY #612048-Q // HOPS: 19 // NODE: 192.0.2.88"
+      ];
+      const DEMO_PASSCODE = "1234";
+      const people = [
+        { name: "Kaito Sato", handle: "@ks_tokyo", money: "$142,800", meta: "TOKYO // Grid Analyst // Risk: LOW", nums: "ID #441902 // PING: 18ms", coords: [35.6762, 139.6503], look: ["#c88861", "#28201e", "#17343a", "short"] },
+        { name: "Claire Beaumont", handle: "@cb_paris", money: "$4,190,500", meta: "PARIS // Art Broker // Risk: MED", nums: "ID #718204 // PING: 42ms", coords: [48.8566, 2.3522], look: ["#edc3a0", "#6d4934", "#30283b", "bob"] },
+        { name: "Mateo Silva", handle: "@ms_sp", money: "$68,240", meta: "SAO PAULO // Freight Tech // Risk: LOW", nums: "ID #193847 // PING: 112ms", coords: [-23.5505, -46.6333], look: ["#ad704b", "#24201e", "#26443b", "curly"] },
+        { name: "Zara Al-Mansoor", handle: "@za_dxb", money: "$87,600,000", meta: "DUBAI // Sovereign Fund // Risk: HIGH", nums: "ID #905112 // PING: 64ms", coords: [25.2048, 55.2708], look: ["#d9a47e", "#1a1718", "#3c2938", "long"] },
+        { name: "Liam Gallagher-Kerr", handle: "@lg_ldn", money: "$519,900", meta: "LONDON // DedSec Relay // Risk: MED", nums: "ID #552910 // PING: 31ms", coords: [51.5072, -0.1276], look: ["#edc5a5", "#9a6941", "#244251", "short"] },
+        { name: "Nora Lindqvist", handle: "@nl_oslo", money: "$2,304,110", meta: "OSLO // Maritime Ops // Risk: LOW", nums: "ID #338190 // PING: 53ms", coords: [59.9139, 10.7522], look: ["#efd0b0", "#b9b8b2", "#504057", "bob", true, true] },
+        { name: "Evelyn Brooks", handle: "@eb_nyc", money: "$283,700", meta: "NEW YORK // Community Archivist // AGE 71", nums: "ID #731044 // PING: 25ms", coords: [40.7128, -74.006], look: ["#87583f", "#c5c2bb", "#403353", "short", true, true] },
+        { name: "Amina Yusuf", handle: "@ay_nairobi", money: "$91,400", meta: "NAIROBI // Retired Teacher // AGE 66", nums: "ID #520114 // PING: 48ms", coords: [-1.2921, 36.8219], look: ["#76462f", "#c3b9a2", "#384b40", "wrap", true, true] },
+        { name: "Margaret Chen", handle: "@mc_vancouver", money: "$610,800", meta: "VANCOUVER // Garden Designer // AGE 69", nums: "ID #490277 // PING: 29ms", coords: [49.2827, -123.1207], look: ["#e6bd9d", "#c7c1b6", "#584148", "bob", true, true] },
+        { name: "Isabel Reyes", handle: "@ir_madrid", money: "$176,200", meta: "MADRID // Music Teacher // AGE 64", nums: "ID #842017 // PING: 37ms", coords: [40.4168, -3.7038], look: ["#d99b73", "#bcb8ad", "#514534", "long", true, false] },
+        { name: "Leo Bennett", handle: "@lb_toronto", money: "$24,600", meta: "TORONTO // Apprentice Engineer // AGE 22", nums: "ID #218473 // PING: 33ms", coords: [43.6532, -79.3832], look: ["#f0c9a8", "#49352a", "#243d55", "curly"] },
+        { name: "Omar Haddad", handle: "@oh_amman", money: "$38,900", meta: "AMMAN // Student // AGE 24", nums: "ID #602831 // PING: 41ms", coords: [31.9539, 35.9106], look: ["#c58b65", "#211c1a", "#51402e", "short"] },
+        { name: "Noah Kim", handle: "@nk_seoul", money: "$52,100", meta: "SEOUL // Junior Designer // AGE 21", nums: "ID #118920 // PING: 22ms", coords: [37.5665, 126.978], look: ["#e5b994", "#24201e", "#304653", "short"] },
+        { name: "Isaac Okafor", handle: "@io_lagos", money: "$47,800", meta: "LAGOS // Sound Technician // AGE 27", nums: "ID #399671 // PING: 83ms", coords: [6.5244, 3.3792], look: ["#75452f", "#181818", "#4b3737", "curly"] },
+        { name: "Priya Nair", handle: "@pn_mumbai", money: "$203,500", meta: "MUMBAI // Systems Architect // AGE 36", nums: "ID #773162 // PING: 58ms", coords: [19.076, 72.8777], look: ["#b97852", "#1e1715", "#4a3447", "long"] },
+        { name: "Sofia Alvarez", handle: "@sa_mexico", money: "$81,300", meta: "MEXICO CITY // Photographer // AGE 29", nums: "ID #567180 // PING: 66ms", coords: [19.4326, -99.1332], look: ["#ca8d67", "#35211b", "#335047", "bob"] },
+        { name: "Luca Bianchi", handle: "@lb_milan", money: "$64,900", meta: "MILAN // Bike Courier // AGE 20", nums: "ID #694311 // PING: 31ms", coords: [45.4642, 9.19], look: ["#edc4a0", "#65442f", "#4a3547", "short"] },
+        { name: "Amara Diallo", handle: "@ad_dakar", money: "$119,600", meta: "DAKAR // Radio Host // AGE 32", nums: "ID #331729 // PING: 72ms", coords: [14.7167, -17.4677], look: ["#85553b", "#181818", "#39485c", "wrap"] }
+      ];
+      const owner = {
+        isSelf: true, tag: "ctOS PROFILER // OWNER BEACON", name: "Arthur",
+        handle: "@ghost_relay // 994-001-772", money: "$8,373,863",
+        meta: "GRID: 77.419.002 // PING: 999ms // BIO: LOCKED", nums: RELAYS[0],
+        look: ["#d6a17c", "#30231d", "#3a2332", "short"]
+      };
+      const $ = id => document.getElementById(id);
+      const gate = $("gate"), app = $("app"), modal = $("live-modal");
+      let mapGroup, activeCoords = [...BEACON], muted = false, forceBlur = true;
+      let audioContext, watchId = null, isLive = false, cameraStream = null, capturedPhotos = [], currentPhotoId = null;
+
+      function tone(freq, duration, type = "sawtooth", volume = .035) {
+        if (muted) return;
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return;
+        audioContext = audioContext || new Audio();
+        if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+        const now = audioContext.currentTime;
+        const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(.0008, now + duration);
+        oscillator.connect(gain).connect(audioContext.destination);
+        oscillator.start(now);
+        oscillator.stop(now + duration);
+      }
+
+      function addLog(text) {
+        const line = document.createElement("div");
+        line.textContent = text;
+        $("log").appendChild(line);
+        $("log").scrollTop = $("log").scrollHeight;
+      }
+
+      function populatePortrait(element, profile) {
+        if (profile.isSelf) {
+          const image = document.createElement("img");
+          image.src = "owner-pfp.jpeg";
+          image.className = "owner-pfp";
+          image.alt = "";
+          element.replaceChildren(image);
+          element.setAttribute("role", "img");
+          element.setAttribute("aria-label", `${profile.name}'s profile picture`);
+          return;
+        }
+        element.replaceChildren();
+        element.classList.add("unknown-avatar");
+        element.textContent = "?";
+        element.setAttribute("role", "img");
+        element.setAttribute("aria-label", "Unknown profile picture");
+      }
+
+      function speakOwner() {
+        if (muted || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
+        window.speechSynthesis.cancel();
+        const voices = window.speechSynthesis.getVoices();
+        const voice = voices.find(item => /^(en|en-)/i.test(item.lang) && /daniel|alex|male|fred/i.test(item.name))
+          || voices.find(item => /^(en|en-)/i.test(item.lang));
+        const first = new SpeechSynthesisUtterance("The owner is Arthur.");
+        first.lang = "en-US";
+        first.pitch = .72;
+        first.rate = .88;
+        const glitch = new SpeechSynthesisUtterance("A-a-a-Arthur.");
+        glitch.lang = "en-US";
+        glitch.pitch = 1.35;
+        glitch.rate = .72;
+        if (voice) {
+          first.voice = voice;
+          glitch.voice = voice;
+        }
+        first.onend = () => setTimeout(() => {
+          if (!muted) window.speechSynthesis.speak(glitch);
+        }, 120);
+        window.speechSynthesis.speak(first);
+      }
+
+      function renderProfile(profile) {
+        $("prof-tag").textContent = profile.isSelf ? owner.tag : "ctOS PROFILER // TARGET";
+        $("prof-name").textContent = profile.name;
+        $("prof-handle").textContent = profile.handle;
+        $("prof-money").textContent = profile.money;
+        $("prof-meta").textContent = profile.meta;
+        $("prof-nums").textContent = profile.nums || "ID #000000";
+        $("prof-handle").classList.toggle("blurred", profile.isSelf && forceBlur);
+        $("prof-meta").classList.toggle("blurred", profile.isSelf && forceBlur);
+        $("toggle-blur-btn").classList.toggle("hidden", !profile.isSelf);
+        $("toggle-blur-btn").textContent = forceBlur ? "SHIELD: ON (PEEK)" : "SHIELD: OFF (HIDE)";
+        populatePortrait($("prof-avatar"), profile);
+        $("prof-avatar").classList.remove("blurred");
+        document.querySelectorAll(".target").forEach(button => {
+          button.classList.toggle("active", button.dataset.profile === profile.name);
+        });
+      }
+
+      function switchView(id) {
+        document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === id));
+        document.querySelectorAll(".nav[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === id));
+      }
+
+      function project(coords) {
+        return [(coords[1] + 180) * (1000 / 360), (90 - coords[0]) * (500 / 180)];
+      }
+
+      function setMapView(coords, zoom) {
+        if (!mapGroup) return;
+        const [x, y] = project(coords);
+        const scale = Math.max(.55, Math.min(1.8, zoom / 5));
+        mapGroup.setAttribute("transform", `translate(500 250) scale(${scale}) translate(${-x} ${-y})`);
+      }
+
+      function renderMapMarkers() {
+        if (!mapGroup) return;
+        const layer = $("map-markers");
+        layer.replaceChildren();
+        const addMarker = (profile, coords, isBeacon) => {
+          const [x, y] = project(coords);
+          const marker = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          marker.setAttribute("class", isBeacon ? "map-node beacon" : "map-node");
+          marker.setAttribute("transform", `translate(${x} ${y})`);
+          marker.setAttribute("role", "button");
+          marker.setAttribute("tabindex", "0");
+          marker.setAttribute("aria-label", `${profile.name} demo profile`);
+          const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("class", "pin");
+          circle.setAttribute("r", isBeacon ? "7" : "4.5");
+          marker.appendChild(circle);
+          if (isBeacon) {
+            const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            label.setAttribute("x", "11");
+            label.setAttribute("y", "3");
+            label.textContent = "BEACON // DEMO";
+            marker.appendChild(label);
+          }
+          const activate = () => { renderProfile(profile); setMapView(coords, 8); };
+          marker.addEventListener("click", activate);
+          marker.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(); }
+          });
+          layer.appendChild(marker);
+        };
+        addMarker(owner, activeCoords, true);
+        people.forEach(person => addMarker(person, person.coords, false));
+      }
+
+      function selectProfile(profile, zoom = 6) {
+        renderProfile(profile);
+        setMapView(profile.isSelf ? activeCoords : profile.coords, zoom);
+        switchView("map-view");
+      }
+
+      function initMap() {
+        mapGroup = $("map-world");
+        renderMapMarkers();
+        setMapView(activeCoords, 5);
+        const list = $("target-list");
+        const self = document.createElement("button");
+        self.type = "button"; self.className = "target active"; self.textContent = "BEACON // Arthur (DEMO)";
+        self.replaceChildren();
+        self.dataset.profile = owner.name;
+        const selfPortrait = document.createElement("span");
+        selfPortrait.className = "target-avatar";
+        selfPortrait.setAttribute("aria-hidden", "true");
+        populatePortrait(selfPortrait, owner);
+        const selfLabel = document.createElement("span");
+        selfLabel.className = "target-copy";
+        selfLabel.textContent = "BEACON // Arthur (DEMO)";
+        self.append(selfPortrait, selfLabel);
+        self.addEventListener("click", () => selectProfile(owner, 10));
+        self.addEventListener("click", () => tone(280, .14));
+        list.appendChild(self);
+        people.forEach(person => {
+          const button = document.createElement("button");
+          button.type = "button"; button.className = "target";
+          button.dataset.profile = person.name;
+          const portrait = document.createElement("span");
+          portrait.className = "target-avatar";
+          portrait.setAttribute("aria-hidden", "true");
+          populatePortrait(portrait, person);
+          const label = document.createElement("span");
+          label.className = "target-copy";
+          label.textContent = `${person.handle} (${person.money})`;
+          button.append(portrait, label);
+          button.addEventListener("click", () => { tone(720, .06, "square", .025); selectProfile(person); });
+          list.appendChild(button);
+        });
+      }
+
+      $("audio-btn").addEventListener("click", event => {
+        muted = !muted;
+        event.currentTarget.textContent = muted ? "AUDIO: OFF" : "AUDIO: ON";
+        event.currentTarget.setAttribute("aria-pressed", String(muted));
+        if (muted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      });
+      $("voice-replay-btn").addEventListener("click", speakOwner);
+      $("owner-access-btn").addEventListener("click", () => {
+        $("owner-access-status").textContent = "";
+        $("owner-access-modal").classList.remove("hidden");
+        $("owner-passcode").focus();
+      });
+      $("owner-access-cancel").addEventListener("click", () => $("owner-access-modal").classList.add("hidden"));
+      $("owner-access-form").addEventListener("submit", event => {
+        event.preventDefault();
+        if ($("owner-passcode").value !== DEMO_PASSCODE) {
+          $("owner-access-status").textContent = "ACCESS DENIED";
+          return;
+        }
+        $("owner-passcode").value = "";
+        $("owner-access-modal").classList.add("hidden");
+        switchView("photo-view");
+      });
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          $("camera-status").textContent = "CAMERA: UNAVAILABLE IN THIS BROWSER";
+          return;
+        }
+        $("camera-status").textContent = "CAMERA: WAITING FOR YOUR PERMISSION";
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+          $("camera-video").srcObject = cameraStream;
+          $("camera-video").classList.remove("hidden");
+          $("camera-start-btn").classList.add("hidden");
+          $("take-photo-btn").classList.remove("hidden");
+          $("camera-stop-btn").classList.remove("hidden");
+          $("camera-status").textContent = "CAMERA: ON // LOCAL PREVIEW ONLY";
+        } catch (error) {
+          $("camera-status").textContent = `CAMERA: NOT ENABLED (${error.message})`;
+        }
+      }
+
+      function stopCamera() {
+        if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+        $("camera-video").srcObject = null;
+        $("camera-video").classList.add("hidden");
+        $("take-photo-btn").classList.add("hidden");
+        $("camera-stop-btn").classList.add("hidden");
+        $("camera-start-btn").classList.remove("hidden");
+        $("camera-status").textContent = $("camera-snapshot").classList.contains("hidden")
+          ? "CAMERA: OFF"
+          : "PHOTO: SAVED IN THIS PAGE ONLY";
+      }
+      function takePhoto() {
+        const video = $("camera-video"), canvas = $("photo-canvas");
+        if (!cameraStream || !video.videoWidth || !video.videoHeight) {
+          $("camera-status").textContent = "CAMERA: WAITING FOR A VIDEO FRAME";
+          return;
+        }
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          $("camera-status").textContent = "PHOTO: CAPTURE UNAVAILABLE";
+          return;
+        }
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = canvas.toDataURL("image/jpeg", .9);
+        $("camera-snapshot").src = imageData;
+        $("camera-snapshot").classList.remove("hidden");
+        currentPhotoId = `${Date.now()}-${capturedPhotos.length}`;
+        capturedPhotos.push({ id: currentPhotoId, src: imageData, createdAt: new Date().toLocaleTimeString() });
+        renderPhotoWall();
+        $("camera-status").textContent = "PHOTO: SAVED IN THIS PAGE ONLY";
+        switchView("photo-view");
+      }
+
+      function renderPhotoWall() {
+        const wall = $("photo-wall");
+        wall.replaceChildren();
+        if (capturedPhotos.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.textContent = "NO PHOTOS YET // TAKE A PHOTO TO SEE IT HERE";
+          wall.appendChild(empty);
+          $("delete-photo-btn").classList.add("hidden");
+          return;
+        }
+        capturedPhotos.forEach(photo => {
+          const card = document.createElement("article");
+          card.className = "photo-card";
+          const image = document.createElement("img");
+          image.src = photo.src;
+          image.alt = "Locally captured visitor photo";
+          const info = document.createElement("div");
+          info.className = "muted";
+          info.textContent = `LOCAL GUEST // ${photo.createdAt}`;
+          const remove = document.createElement("button");
+          remove.className = "small-btn";
+          remove.type = "button";
+          remove.textContent = "DELETE PHOTO";
+          remove.addEventListener("click", () => {
+            capturedPhotos = capturedPhotos.filter(item => item.id !== photo.id);
+            if (currentPhotoId === photo.id) currentPhotoId = capturedPhotos.at(-1)?.id || null;
+            const latest = capturedPhotos.at(-1);
+            if (latest) $("camera-snapshot").src = latest.src;
+            else {
+              $("camera-snapshot").removeAttribute("src");
+              $("camera-snapshot").classList.add("hidden");
+            }
+            renderPhotoWall();
+          });
+          card.append(image, info, remove);
+          wall.appendChild(card);
+        });
+        $("delete-photo-btn").classList.remove("hidden");
+      }
+
+      function deletePhoto() {
+        capturedPhotos = capturedPhotos.filter(photo => photo.id !== currentPhotoId);
+        currentPhotoId = capturedPhotos.at(-1)?.id || null;
+        const latest = capturedPhotos.at(-1);
+        if (latest) $("camera-snapshot").src = latest.src;
+        else {
+          $("camera-snapshot").removeAttribute("src");
+          $("camera-snapshot").classList.add("hidden");
+        }
+        renderPhotoWall();
+        if (!cameraStream) $("camera-status").textContent = "CAMERA: OFF";
+      }
+      $("camera-start-btn").addEventListener("click", startCamera);
+      $("camera-stop-btn").addEventListener("click", stopCamera);
+      $("take-photo-btn").addEventListener("click", takePhoto);
+      $("delete-photo-btn").addEventListener("click", deletePhoto);
+      $("enable-camera-btn").addEventListener("click", () => {
+        $("camera-modal").classList.add("hidden");
+        startCamera();
+      });
+      $("skip-camera-btn").addEventListener("click", () => $("camera-modal").classList.add("hidden"));
+      window.addEventListener("pagehide", stopCamera);
+      $("center-btn").addEventListener("click", () => selectProfile(owner, 10));
+      $("world-btn").addEventListener("click", () => setMapView([20, 0], 2));
+      $("lock-self-btn").addEventListener("click", () => selectProfile(owner, 10));
+      $("toggle-blur-btn").addEventListener("click", () => { forceBlur = !forceBlur; renderProfile(owner); });
+      $("scramble-btn").addEventListener("click", () => {
+        tone(190, .25);
+        const choices = RELAYS.filter(relay => relay !== owner.nums);
+        owner.nums = choices[Math.floor(Math.random() * choices.length)];
+        renderProfile(owner);
+        addLog("[GHOST] Demo relay route rotated.");
+      });
+      document.querySelectorAll(".nav[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+      $("cmd-form").addEventListener("submit", event => {
+        event.preventDefault();
+        const input = $("cmd-input"), query = input.value.trim().toLowerCase();
+        if (!query) return;
+        input.value = "";
+        addLog("> " + query);
+        if (query === "clear") $("log").replaceChildren();
+        else if (query.includes("owner")) addLog("[GHOST] Owner beacon: Arthur. Demo profile; no account data.");
+        else if (query.includes("scan")) addLog(`[GHOST] ${people.length} fictional demo nodes loaded.`);
+        else addLog("[GHOST] Identity: GHOST. Status: ACTIVE.");
+      });
+      function stopLive(log = true) {
+        if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        isLive = false;
+        activeCoords = [...BEACON];
+        $("live-start-btn").classList.remove("hidden");
+        $("stop-live-btn").classList.add("hidden");
+        $("loc-readout").textContent = "LOC: MASKED // DEMO BEACON";
+        renderMapMarkers();
+        setMapView(activeCoords, 5);
+        if (log) addLog("[GHOST] Location sharing stopped. Beacon masked.");
+      }
+
+      function startLive() {
+        modal.classList.add("hidden");
+        if (!navigator.geolocation) {
+          addLog("[GHOST] Geolocation is unavailable; beacon remains masked.");
+          return;
+        }
+        tone(540, .14, "square");
+        isLive = true;
+        $("live-start-btn").classList.add("hidden");
+        $("stop-live-btn").classList.remove("hidden");
+        $("loc-readout").textContent = "LOC: WAITING FOR PERMISSION";
+        addLog("[GHOST] Location sharing requested for this device only.");
+        watchId = navigator.geolocation.watchPosition(position => {
+          activeCoords = [position.coords.latitude, position.coords.longitude];
+          $("loc-readout").textContent = `LOC: ${activeCoords[0].toFixed(4)}, ${activeCoords[1].toFixed(4)} // LIVE`;
+          renderMapMarkers();
+          setMapView(activeCoords, 10);
+        }, error => {
+          stopLive(false);
+          addLog(`[GHOST] Location unavailable (${error.message}); beacon remains masked.`);
+        }, { enableHighAccuracy: false, maximumAge: 10000, timeout: 6000 });
+      }
+
+      $("confirm-live-btn").addEventListener("click", startLive);
+      $("live-start-btn").addEventListener("click", () => modal.classList.remove("hidden"));
+      $("stop-live-btn").addEventListener("click", () => stopLive());
+      $("decline-live-btn").addEventListener("click", () => {
+        modal.classList.add("hidden");
+        addLog("[GHOST] Uplink held in masked mode.");
+      });
+      $("join-form").addEventListener("submit", event => {
+        event.preventDefault();
+        const name = $("guest-name").value.trim();
+        const age = Number($("guest-age").value);
+        if (!name || !Number.isInteger(age) || age < 1 || age > 120) return;
+        $("guest-summary").textContent = `GUEST: ${name} // AGE: ${age}`;
+        $("join-modal").classList.add("hidden");
+        renderProfile(owner);
+        addLog(`[GHOST] Welcome, ${name}. Guest check-in stays in this page.`);
+        addLog("[GHOST] Local demo assistant; no private AI service connected.");
+        initMap();
+        speakOwner();
+        setTimeout(() => $("camera-modal").classList.remove("hidden"), 280);
+      });
+      $("access-btn").addEventListener("click", () => {
+        clearInterval(glitchTimer);
+        tone(150, .3);
+        setTimeout(() => tone(640, .2, "square", .03), 130);
+        gate.classList.add("hidden");
+        app.classList.remove("hidden");
+        $("join-modal").classList.remove("hidden");
+        $("guest-name").focus();
+      });
+      const ownerGlitch = $("owner-glitch");
+      const sequence = ["OWNER: ARTHUR", "OWNER: A-A-ARTHUR", "OWNER: AR-A-A-ARTHUR"];
+      let glitchIndex = 0;
+      setTimeout(() => { $("bar-fill").style.width = "100%"; }, 80);
+      const glitchTimer = setInterval(() => { ownerGlitch.textContent = sequence[glitchIndex++ % sequence.length]; }, 230);
+    })();
+  </script>
+</body>
+</html>
